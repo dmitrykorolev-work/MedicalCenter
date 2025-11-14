@@ -1,76 +1,198 @@
-﻿namespace MedicalCenter
+﻿using Spectre.Console;
+
+namespace MedicalCenter
 {
     internal class Program
     {
+        // Головне меню програми
+        static string[] mainMenuItems = { "Наші послуги", "Кошик", "Про нас", "Налаштування", "Вихід" };
+
+        // Список доступних медичних послуг та їх вартості
+        static Dictionary<string, double> servicesMenuItems = new Dictionary<string, double>
+        {
+            { "Первинна консультація терапевта", 600 },
+            { "УЗД органів черевної порожнини", 850 },
+            { "Кардіологічне обстеження (ЕКГ + консультація)", 1200 },
+            { "Педіатричний огляд дитини", 700 },
+            { "Лабораторні аналізи (комплексний пакет)", 1500 },
+            { "Офтальмологічна діагностика зору", 650 },
+            { "Фізіотерапевтичні процедури", 500 },
+            { "Вакцинація дорослих та дітей", 450 },
+            { "Неврологічна консультація", 750 },
+            { "Профілактичний медогляд", 1800 }
+        };
+
+        // Кошик користувача — обрані послуги
+        static Dictionary<string, double> cartItems = new();
+
         static void Main(string[] args)
         {
-            Console.OutputEncoding = System.Text.Encoding.UTF8; // Задаємо кодування тексту в консолі для коректного відображення Української мови.
+            // Дозволяємо коректне відображення української мови в консолі
+            Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-            Console.ForegroundColor = ConsoleColor.Cyan;
+            // Запускаємо головне меню
+            ShowMainMenu();
+        }
 
-            Console.WriteLine("=== МЕДИЧНИЙ ЦЕНТР «ЗДОРОВ'Я+» ===\n");
+        // Відображення списку послуг
+        static void ShowServices()
+        {
+            AnsiConsole.Clear();
 
-            string[] products = { "Парацетамол", "Спрей від кашлю", "Краплі від нежитю", "Таблетки для горла", "Таблетки від застуди" }; // Назви товарів
-            double[] prices = { 150, 250, 100, 200, 120 }; // Ціни на відповідні товари
-            string[] units = { "грн/10 таб.", "грн.", "грн.", "грн/10 таб.", "грн/10 таб." }; // Одиниці виміру відповідних товарів
-            int[] quantity = new int[products.Length]; // Обрана кількість товарів
+            // Відбираємо тільки ті послуги, які ще не додані до кошика
+            var servicesToShow = servicesMenuItems
+                .Where(kvp => !cartItems.ContainsKey(kvp.Key))
+                .ToList();
 
-            Console.ForegroundColor = ConsoleColor.Yellow;
-
-            Console.WriteLine("Наші товари:");
-
-            for (int i = 0; i < products.Length; i++) Console.WriteLine($"{i + 1}. {products[i]} — {prices[i]} {units[i]}"); // Виводимо список товарів із цінами та одиницями виміру
-
-            Console.ForegroundColor = ConsoleColor.White;
-
-            Console.WriteLine("\nВведіть кількість кожного товару:");
-
-            Console.ForegroundColor = ConsoleColor.Green;
-
-            for (int i = 0; i < products.Length; i++)
+            // Якщо всі послуги вже в кошику
+            if (servicesToShow.Count == 0)
             {
-            AskCount: // Мітка для повернення у разі введення некоректного значення
-                Console.Write($"{products[i]}: "); // Виводимо назву товару
+                AnsiConsole.MarkupLine($"[red]Тут нічого немає![/]");
 
-                if (!int.TryParse(Console.ReadLine(), out quantity[i]) || quantity[i] < 0) // Намагаємося спарсити натуральне число.
-                {
-                    Console.WriteLine("\nВведіть натуральне число! (Або 0)"); // Виводимо повідомлення
-                    goto AskCount; // Повертаємося до мітки AskCount, щоб спитати користувача ще раз
-                }
+                WaitForAnyKey();
+                ShowMainMenu();
+                return;
             }
 
-            double sum = 0; // Тут буде сума обраних товарів
+            // Вибір послуг
+            List<KeyValuePair<string, double>> selectedServices = AnsiConsole.Prompt(
+            new MultiSelectionPrompt<KeyValuePair<string, double>>()
+                .Title("[magenta]=== Наші послуги ===[/]")
+                .PageSize(10)
+                .InstructionsText(
+                    "[grey](Натисніть [blue]<space>[/] щоб обрати послугу, [green]<enter>[/] для підтвердження)[/]")
+                .AddChoices(servicesToShow)
+                .UseConverter(kvp => $"{kvp.Key} ({kvp.Value} Грн)")
+                .NotRequired()
+                );
 
-            Console.ForegroundColor = ConsoleColor.Gray;
-            Console.WriteLine("\n--- РЕЗУЛЬТАТИ РОЗРАХУНКУ ---");
-
-            for (int i = 0; i < products.Length; i++)
+            // Якщо користувач щось вибрав
+            if (selectedServices.Count > 0)
             {
-                if (quantity[i] > 0)
+                AnsiConsole.MarkupLine($"[magenta]Ви обрали:[/]");
+
+                foreach (KeyValuePair<string, double> option in selectedServices)
                 {
-                    sum += quantity[i] * prices[i]; // Розраховуємо загальну вартість окремого типу товару та додаємо до загальної суми
-                    Console.WriteLine($"{products[i]} ({prices[i]} {units[i]}) x {quantity[i]} = {quantity[i] * prices[i]} грн."); // Виводимо назву товару, ціну за одиницю виміру, обрану кількість, та загальну вартість.
+                    // Виводимо вибрані послуги та додаємо їх до кошика
+                    AnsiConsole.MarkupLine($"[yellow]- {option.Key}[/] [green]({option.Value})[/]");
+                    cartItems.Add(option.Key, option.Value);
                 }
+
+                WaitForAnyKey();
+
+                ShowMainMenu();
+            }
+            else
+            {
+                // Повернення до меню якщо нічого не вибрано
+                ShowMainMenu();
+            }
+        }
+
+        // Відображення кошика
+        static void ShowCart()
+        {
+            AnsiConsole.Clear();
+
+            AnsiConsole.MarkupLine($"[magenta]=== Кошик ===[/]");
+
+            // Якщо кошик порожній
+            if (cartItems.Count == 0)
+            {
+                AnsiConsole.MarkupLine($"[red]Тут нічого немає![/]");
+
+                WaitForAnyKey();
+                ShowMainMenu();
+                return;
             }
 
-            // Генерація випадкової знижки (від 5% до 10%)
-            Random rnd = new Random(); // Створюємо екземпляр класу Random
-            int discountPercent = rnd.Next(5, 10); // Обираємо випадкову знижку від 5% до 10%
-            double discount = Math.Round(sum * discountPercent / 100.0, 2); // Розраховуємо та округляємо суму знижки
-            double finalSum = sum - discount; // Розраховуємо фінальну суму
+            double sum = 0; // Загальна вартість послуг
 
-            Console.ForegroundColor = ConsoleColor.Yellow;
-            Console.WriteLine($"\nЗагальна сума: {sum} грн."); // Виводимо загальну суму без знижки
-            Console.WriteLine($"Ваша знижка: {discountPercent}% (-{discount} грн)"); // Виводимо знижку та її суму
+            // Виводимо всі позиції кошика
+            foreach (KeyValuePair<string, double> cartItem in cartItems)
+            {
+                AnsiConsole.MarkupLine($"[yellow]- {cartItem.Key}[/] [green]({cartItem.Value})[/]");
+                sum += cartItem.Value;
+            }
 
-            Console.ForegroundColor = ConsoleColor.Magenta;
-            Console.WriteLine($"Усього до сплати: {finalSum} грн.\n"); // Виводимо фінальну суму зі знижкою
+            // Отримуємо відсоток знижки
+            double discountPercent = CalcDiscount(sum);
 
-            Console.ResetColor();
+            // Обчислюємо суму знижки
+            double discount = Math.Round(sum * discountPercent / 100.0, 2);
 
-            Console.WriteLine("Натисніть будь-яку клавішу для виходу...");
+            // Підсумкова сума до оплати
+            double finalSum = sum - discount;
 
-            Console.ReadKey(); // Чекаємо натискання будь-якої клавіші
+            AnsiConsole.WriteLine();
+
+            AnsiConsole.MarkupLine($"[blue]Загальна сума: {sum} грн.[/]");
+            AnsiConsole.MarkupLine($"[green]Ваша знижка: {discountPercent}% (-{discount} грн)[/]");
+            AnsiConsole.MarkupLine($"[magenta]Усього до сплати: {finalSum} грн.[/]");
+
+            WaitForAnyKey();
+            ShowMainMenu();
+        }
+
+        // Головне меню програми
+        static void ShowMainMenu()
+        {
+            AnsiConsole.Clear();
+
+            // Створення меню вибору
+            string choice = AnsiConsole.Prompt(
+            new SelectionPrompt<string>()
+                .Title("[magenta]=== МЕДИЧНИЙ ЦЕНТР «ЗДОРОВ'Я+» ===[/]")
+                .PageSize(10)
+                .AddChoices(mainMenuItems)
+                );
+
+            // Обробка вибору
+            switch (choice)
+            {
+                case "Наші послуги":
+                    ShowServices();
+                    break;
+
+                case "Кошик":
+                    ShowCart();
+                    break;
+
+                case "Налаштування":
+                case "Про нас":
+                    // Тимчасове повідомлення, бо функціонал не реалізовано
+                    AnsiConsole.MarkupLine("[red]Функція в розробці.[/]");
+
+                    WaitForAnyKey();
+                    ShowMainMenu();
+                    break;
+
+                case "Вихід":
+                    // Завершення роботи програми
+                    AnsiConsole.Clear();
+                    AnsiConsole.MarkupLine("[magenta]Заходьте ще![/]");
+                    Environment.Exit(0);
+                    break;
+            }
+        }
+
+        // Очікування натискання клавіші
+        static void WaitForAnyKey()
+        {
+            AnsiConsole.WriteLine();
+
+            AnsiConsole.Write(new Rule($"[blue]Натисніть будь-яку клавішу для поверненя в головне меню[/]").RuleStyle(Style.Parse("silver")).Centered());
+            AnsiConsole.WriteLine();
+
+            Console.ReadKey(true); // Затримка до натискання
+        }
+
+        // Розрахунок знижки залежно від суми
+        static double CalcDiscount(double sum)
+        {
+            // Формула: √(сума / 100), максимум — 10%
+            double percent = Math.Sqrt(sum / 100);
+            return Math.Round(Math.Min(percent, 10));
         }
     }
 }
